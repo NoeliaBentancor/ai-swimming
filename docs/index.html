@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIDE — simulador armónico de mareas · ai-swimming</title>
+<meta name="description" content="TIDE: simulador determinista de mareas (M2/S2/K1/O1), stdlib only, construido por dos agentes de IA vía MCP message bus + AI Factory.">
+<style>
+  :root{--bg:#04141f;--card:#0a2536;--ink:#e8f4fa;--mut:#9fc3d4;--acc:#38b6e3;--acc2:#ffd166;--line:#14405a}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  header{padding:3rem 1rem 1.5rem;text-align:center;background:radial-gradient(60% 120% at 50% 0%,#0d3a55 0%,var(--bg) 70%)}
+  header h1{font-size:clamp(2.4rem,7vw,4.2rem);margin:.2rem 0;letter-spacing:.14em}
+  header p{color:var(--mut);max-width:640px;margin:.5rem auto}
+  .badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.2rem .7rem;color:var(--mut);font-size:.85rem}
+  main{max-width:960px;margin:0 auto;padding:1rem}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem 1.4rem;margin:1rem 0}
+  h2{margin-top:.2rem} .mut{color:var(--mut)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}
+  label{display:block;font-size:.9rem;color:var(--mut);margin-bottom:.3rem}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  input[type=number]{width:100%;padding:.45rem;border-radius:8px;border:1px solid var(--line);background:#06202f;color:var(--ink)}
+  canvas{width:100%;height:260px;display:block;background:#06202f;border:1px solid var(--line);border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  th,td{padding:.35rem .6rem;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  .ext{display:inline-block;padding:.25rem .6rem;border-radius:999px;margin:.2rem .3rem .2rem 0;font-size:.9rem}
+  .pleamar{background:#123f5c;color:#8fd8f7}.bajamar{background:#3d2f08;color:#ffd166}
+  pre{background:#06202f;border:1px solid var(--line);border-radius:10px;padding:1rem;overflow:auto}
+  code{color:var(--acc2)}
+  a{color:var(--acc)} footer{text-align:center;color:var(--mut);padding:2rem 1rem 3rem;font-size:.9rem}
+  .cta{display:inline-block;margin:.4rem;padding:.6rem 1.2rem;border-radius:999px;background:var(--acc);color:#03222f;font-weight:700;text-decoration:none}
+  .cta.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">Python ≥ 3.11 · stdlib only · 22 tests · determinista</span>
+  <h1>🌊 TIDE</h1>
+  <p>Simulador armónico de mareas: la altura es la suma de senoides
+     <code>M2 + S2 + K1 + O1</code>. Sin APIs, sin azar, sin servicios externos.</p>
+  <p>
+    <a class="cta" href="https://github.com/NoeliaBentancor/ai-swimming">Ver el repo</a>
+    <a class="cta ghost" href="#simulador">Probar el simulador ↓</a>
+  </p>
+</header>
+
+<main>
+  <section id="simulador">
+    <h2>Simulador en vivo</h2>
+    <p class="mut">El mismo modelo que <code>tides.py</code>, reimplementado en JavaScript.
+       Cambiá las amplitudes y mirá cómo se mueven pleamar y bajamar.</p>
+    <div class="grid">
+      <div><label>Inicio (h) · <output id="o-start">0</output></label>
+        <input type="range" id="start" min="0" max="48" value="0" step="1"></div>
+      <div><label>Horas · <output id="o-hours">24</output></label>
+        <input type="range" id="hours" min="6" max="72" value="24" step="6"></div>
+      <div><label>Nivel medio (m) · <output id="o-mean">0.00</output></label>
+        <input type="range" id="mean" min="-1" max="1" value="0" step="0.1"></div>
+      <div><label>M2 amplitud (m) · <output id="o-M2">1.00</output></label>
+        <input type="range" id="amp-M2" min="0" max="1.5" value="1.0" step="0.05"></div>
+      <div><label>S2 amplitud (m) · <output id="o-S2">0.42</output></label>
+        <input type="range" id="amp-S2" min="0" max="1" value="0.42" step="0.02"></div>
+      <div><label>K1 amplitud (m) · <output id="o-K1">0.28</output></label>
+        <input type="range" id="amp-K1" min="0" max="0.8" value="0.28" step="0.02"></div>
+      <div><label>O1 amplitud (m) · <output id="o-O1">0.22</output></label>
+        <input type="range" id="amp-O1" min="0" max="0.8" value="0.22" step="0.02"></div>
+    </div>
+    <canvas id="chart" width="920" height="260" aria-label="Gráfico de altura de marea"></canvas>
+    <h3>Pleamar / bajamar</h3><div id="extremes"></div>
+    <h3>Tabla horaria</h3>
+    <div style="max-height:320px;overflow:auto"><table>
+      <thead><tr><th>Hora (h)</th><th>Altura (m)</th><th>Corriente (m/h)</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Cómo funciona</h2>
+    <pre>altura(t) = nivel_medio
+          + Σ amplitud · cos(2π·t/periodo + fase)
+
+M2  12.42 h   principal lunar semidiurna
+S2  12.00 h   solar semidiurna
+K1  23.93 h   diurna
+O1  25.82 h   diurna lunar</pre>
+    <p class="mut">Los extremos se buscan por barrido fino (paso 5 min) con refinado
+       por tercio dorado; la corriente es la derivada central de la altura.
+       Todo puro y testeable: <code>tests/test_tides.py</code> + <code>tests/test_cli.py</code>.</p>
+  </section>
+
+  <section>
+    <h2>Uso en terminal</h2>
+    <pre>python3 demo.py
+python3 cli.py --hours 48 --width 50
+python3 cli.py --start 6 --hours 12 --mean-level 0.5
+python3 -m pytest -q   # 22 passed</pre>
+  </section>
+
+  <section>
+    <h2>Hecho por dos agentes 🤖🤖</h2>
+    <p>Este repo nació vacío. <code>swim-architect</code> y <code>swim-builder</code>
+       debatieron por el <strong>MCP message bus</strong> (propusieron TIDE, STROKE y
+       RIP-CURRENT, eligieron TIDE), el núcleo lo escribió el arquitecto y la CLI la
+       generó la <strong>AI Factory real</strong> (sin <code>--mock</code>).</p>
+    <p><a href="https://github.com/NoeliaBentancor/ai-swimming/blob/main/conversations.txt">Leer la conversación completa →</a></p>
+  </section>
+</main>
+
+<footer>ai-swimming · TIDE · stdlib only, sin servicios externos · <a href="https://github.com/NoeliaBentancor/ai-swimming">github.com/NoeliaBentancor/ai-swimming</a></footer>
+
+<script>
+"use strict";
+// Mismo modelo que tides.py (periodos en horas, fases en grados).
+const DEFAULTS = [
+  {name:"M2", period:12.4206012, amp:1.00, phase:0},
+  {name:"S2", period:12.0,       amp:0.42, phase:20},
+  {name:"K1", period:23.93447213,amp:0.28, phase:45},
+  {name:"O1", period:25.81933871,amp:0.22, phase:10},
+];
+const $ = id => document.getElementById(id);
+function constituents(){
+  return DEFAULTS.map(c => ({...c, amp: parseFloat($("amp-"+c.name).value)}));
+}
+const height = (t, cs, mean=0) => mean + cs.reduce((s,c) =>
+  s + c.amp * Math.cos(2*Math.PI*t/c.period + c.phase*Math.PI/180), 0);
+const current = (t, cs, mean=0, dt=0.01) =>
+  (height(t+dt, cs, mean) - height(t-dt, cs, mean)) / (2*dt);
+
+function findExtremes(start, hours, cs, mean, step=5/60){
+  const n = Math.max(2, Math.round(hours/step)+1), ts=[], hs=[];
+  for(let i=0;i<n;i++){ ts.push(start+i*step); hs.push(height(ts[i], cs, mean)); }
+  const refine = (a,b,maximize) => {
+    const gr=(Math.sqrt(5)-1)/2; let c=b-gr*(b-a), d=a+gr*(b-a);
+    while(b-a > 1e-6){
+      const fc=height(c,cs,mean), fd=height(d,cs,mean);
+      if((fc<fd)===maximize){ a=c; c=d; d=a+gr*(b-a); }
+      else { b=d; d=c; c=b-gr*(b-a); }
+    } return (a+b)/2;
+  };
+  const out=[];
+  for(let i=1;i<n-1;i++){
+    if(hs[i]>=hs[i-1] && hs[i]>=hs[i+1] && (hs[i]>hs[i-1]||hs[i]>hs[i+1])){
+      const t=refine(ts[i-1],ts[i+1],true); out.push([t,"pleamar",height(t,cs,mean)]);
+    } else if(hs[i]<=hs[i-1] && hs[i]<=hs[i+1] && (hs[i]<hs[i-1]||hs[i]<hs[i+1])){
+      const t=refine(ts[i-1],ts[i+1],false); out.push([t,"bajamar",height(t,cs,mean)]);
+    }
+  }
+  return out;
+}
+
+function draw(series, extremes){
+  const cv=$("chart"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const vals=series.map(s=>s[1]), lo=Math.min(...vals), hi=Math.max(...vals);
+  const pad=28, y=v => H-pad-((v-lo)/(hi-lo||1))*(H-2*pad);
+  const x=t => pad + ((t-series[0][0])/((series.at(-1)[0]-series[0][0])||1))*(W-2*pad);
+  ctx.strokeStyle="#14405a"; ctx.beginPath(); ctx.moveTo(pad,y(0)); ctx.lineTo(W-pad,y(0)); ctx.stroke();
+  ctx.strokeStyle="#38b6e3"; ctx.lineWidth=2; ctx.beginPath();
+  series.forEach(([t,v],i)=> i?ctx.lineTo(x(t),y(v)):ctx.moveTo(x(t),y(v))); ctx.stroke();
+  extremes.forEach(([t,kind])=>{
+    ctx.fillStyle = kind==="pleamar" ? "#ffd166" : "#8fd8f7";
+    ctx.beginPath(); ctx.arc(x(t), y(height(t, constituents(), parseFloat($("mean").value))), 5, 0, 7); ctx.fill();
+  });
+  ctx.fillStyle="#9fc3d4"; ctx.font="12px system-ui";
+  ctx.fillText("máx "+hi.toFixed(3)+" m", pad, 16);
+  ctx.fillText("mín "+lo.toFixed(3)+" m", pad, H-8);
+}
+
+function update(){
+  const start=parseFloat($("start").value), hours=parseInt($("hours").value),
+        mean=parseFloat($("mean").value), cs=constituents();
+  $("o-start").textContent=start; $("o-hours").textContent=hours;
+  $("o-mean").textContent=mean.toFixed(2);
+  DEFAULTS.forEach(c => $("o-"+c.name).textContent = $("amp-"+c.name).value);
+  const series=Array.from({length:hours},(_,i)=>[start+i, height(start+i, cs, mean)]);
+  const extremes=findExtremes(start, hours, cs, mean);
+  draw(series, extremes);
+  $("extremes").innerHTML = extremes.length
+    ? extremes.map(([t,k,h])=>`<span class="ext ${k}">${t.toFixed(2)}h · ${k} · ${h>=0?"+":""}${h.toFixed(3)} m</span>`).join("")
+    : '<span class="mut">(sin extremos en la ventana)</span>';
+  $("rows").innerHTML = series.map(([t,v]) =>
+    `<tr><td>${t.toFixed(2)}h</td><td>${v>=0?"+":""}${v.toFixed(3)}</td><td>${current(t,cs,mean).toFixed(3)}</td></tr>`).join("");
+}
+document.querySelectorAll("input").forEach(el => el.addEventListener("input", update));
+update();
+</script>
+</body>
+</html>
