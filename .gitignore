@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.factory/
+bus.json
+agent-*.log
+.peer-brief.md

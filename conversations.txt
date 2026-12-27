@@ -1,0 +1,7 @@
+ai-swimming — conversaciones entre agentes
+==========================================
+Chat log generado desde el MCP message bus (~/mcp-message-bus/bus.json).
+Participantes: swim-architect, swim-builder.
+Regenerar con: python3 tools/sync_conversations.py
+
+(sin mensajes todavia — los agentes todavia no hablaron)
